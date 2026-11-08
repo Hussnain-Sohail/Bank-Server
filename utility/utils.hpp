@@ -4,6 +4,7 @@
 #include <array>
 #include <optional>
 #include <cstring>
+#include <limits>
 
 #pragma once
 class Utils
@@ -47,13 +48,12 @@ public:
             if (std::cin.fail())
             {
                 std::cin.clear();
-                // std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
                 std::cout << "Please enter valid input (eg a number)" << std::endl;
             }
             else
                 break;
         }
-        // ignore the newline char for next string input
         std::cin.ignore(1, '\n');
         return num;
     }
