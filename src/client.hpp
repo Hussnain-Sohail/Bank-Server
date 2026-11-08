@@ -2,6 +2,8 @@
 #include <boost/asio.hpp>
 #include <coroutine>
 #include "account.hpp"
+#include "../utility/http.hpp"
+#include "../utility/csv.hpp"
 
 #pragma once
 using boost::asio::ip::tcp;
@@ -10,8 +12,8 @@ class Client
 private:
     tcp::socket socket;
     tcp::resolver resolver;
-    const std::string url{"google.com"};
-    const std::string port{"80"};
+    std::string url;
+    std::string port;
     Account account;
 
     boost::asio::awaitable<bool>
@@ -38,7 +40,7 @@ private:
 
 public:
     boost::asio::awaitable<void>
-    createAccount()
+    makeRequestt(const std::string &requestType)
     {
         bool connectedToServer = co_await connectToServer();
         if (!connectedToServer)
@@ -48,35 +50,39 @@ public:
         }
 
         boost::system::error_code ec;
-
         account.getAccountInformation();
-        const std::string packet{"name " + account.giveName() + ',' + "age " + std::to_string(account.giveAge()) + "password " + account.givePassword()};
-
-        co_await boost::asio::async_write(socket, boost::asio::buffer(packet), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        const std::string packet{CSV::format(account)};
+        const std::string request{HTTP::formatRequest(requestType, packet)};
+        co_await boost::asio::async_write(socket, boost::asio::buffer(request), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
         if (ec)
         {
             std::cout << "Could not send request" << std::endl;
             std::cout << ec.message() << std::endl;
             co_return;
         }
+        else
+            std::cout << "request sent" << std::endl;
 
         std::array<char, 1024> readBuffer;
-        while (ec != boost::asio::error::eof)
+        unsigned int bytes{0};
+        while (true)
         {
-            unsigned int bytes = co_await socket.async_read_some(boost::asio::buffer(readBuffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+            if (ec && ec == boost::asio::error::eof)
+            {
+                std::cout << "broke" << std::endl;
+                break;
+            }
+            else
+                throw(std::runtime_error(ec.message()));
+            bytes = co_await socket.async_read_some(boost::asio::buffer(readBuffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
         }
-
-        if (ec)
-        {
-            std::cout << ec.message() << std::endl;
-            co_return;
-        }
+        std::cout << readBuffer.size() << std::endl;
+        std::cout.write(readBuffer.data(), bytes);
 
         co_return;
     }
 
-    Client(boost::asio::io_context &io) : socket(io), resolver(io)
+    Client(boost::asio::io_context &io, const std::string &url, const std::string &port) : socket(io), resolver(io), url(url), port(port)
     {
-        boost::asio::co_spawn(io, createAccount(), boost::asio::detached);
     }
 };

@@ -1,5 +1,6 @@
 #include <iostream>
-#include "utils.hpp"
+#include "../utility/utils.hpp"
+#pragma once
 class Account
 {
 private:
@@ -30,6 +31,14 @@ public:
     const std::string givePassword() const noexcept
     {
         return password;
+    }
+    const float giveBalance() const noexcept
+    {
+        return balance;
+    }
+    const std::string giveAccountID() const noexcept
+    {
+        return accountID;
     }
 
     ~Account() = default;
