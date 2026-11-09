@@ -22,24 +22,26 @@ private:
         if (ec)
         {
             std::cout << "Acceptor failed" << std::endl;
-            logger.log("Acceptor failed");
+            logger.log("Acceptor failed" + ec.message());
             co_return;
         }
+        else
+            std::cout << "accepted" << std::endl;
 
-        co_await acceptConnection();
         co_await listener(socket);
 
         co_return;
     }
 
-    boost::asio::awaitable<void>
-    listener(std::shared_ptr<tcp::socket> socket)
+    boost::asio::awaitable<std::string>
+    readRequest(std::shared_ptr<tcp::socket> socket)
     {
         boost::system::error_code ec;
         std::array<char, 1024> buffer;
+        unsigned int bytes{0};
         while (true)
         {
-            co_await socket->async_read_some(boost::asio::buffer(buffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+            bytes = co_await socket->async_read_some(boost::asio::buffer(buffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
             if (ec == boost::asio::error::eof)
                 break;
             else
@@ -48,8 +50,14 @@ private:
                 throw(std::runtime_error(ec.message()));
             }
         }
+        std::cout.write(buffer.data(), bytes);
+        co_return std::string{buffer.data()};
+    }
 
-        std::string request{buffer.data()};
+    boost::asio::awaitable<bool>
+    validRequest(std::string &request, std::shared_ptr<tcp::socket> socket)
+    {
+        boost::system::error_code ec;
         auto requestType = HTTP::giveRequestType(request);
         if (!requestType.has_value())
         {
@@ -61,33 +69,27 @@ private:
                 logger.log(ec.message());
                 throw(std::runtime_error(ec.message()));
             }
-            co_return;
+            co_return false;
         }
 
-        if (*requestType == "create account")
-        { // to do
-        }
-        else if (*requestType == "login")
-        {
-            // to do
-        }
-        else if (*requestType == "check balance")
-        {
-            // to do
-        }
-        else if (*requestType == "withdraw")
-        {
-            // to do
-        }
-        else if (*requestType == "deposit")
-        {
-            // to do
-        }
+        co_return true;
+    }
+
+    boost::asio::awaitable<void>
+    listener(std::shared_ptr<tcp::socket> socket)
+    {
+        boost::system::error_code ec;
+        std::string request = co_await readRequest(socket);
+        bool isValidRequest = co_await validRequest(request, socket);
+        if (!isValidRequest)
+            std::cout << "invalid request" << std::endl;
+        else
+            std::cout << "valid request" << std::endl;
     }
 
 public:
     Server(boost::asio::io_context &io) : io(io)
     {
-        logger.createFile("logs.txt");
+        boost::asio::co_spawn(io, acceptConnection(), boost::asio::detached);
     }
 };
