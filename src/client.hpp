@@ -12,6 +12,7 @@ class Client
 private:
     tcp::socket socket;
     tcp::resolver resolver;
+    boost::system::error_code ec;
     std::string url;
     std::string port;
     Account account;
@@ -19,7 +20,6 @@ private:
     boost::asio::awaitable<bool>
     connectToServer()
     {
-        boost::system::error_code ec;
         auto address = co_await resolver.async_resolve(url, port, boost::asio::redirect_error(boost::asio::use_awaitable, ec));
         if (ec)
         {
@@ -49,11 +49,12 @@ public:
             co_return;
         }
 
-        boost::system::error_code ec;
         account.getAccountInformation();
         const std::string packet{CSV::format(account)};
         const std::string request{HTTP::formatRequest(requestType, packet)};
-        co_await boost::asio::async_write(socket, boost::asio::buffer(request), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+
+        size_t bytessent = co_await boost::asio::async_write(socket, boost::asio::buffer(request), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        std::cout << "bytes sent " << bytessent << std::endl;
         if (ec)
         {
             std::cout << "Could not send request" << std::endl;
@@ -67,6 +68,7 @@ public:
         unsigned int bytes{0};
         while (true)
         {
+            bytes = co_await socket.async_read_some(boost::asio::buffer(readBuffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
             if (ec && ec == boost::asio::error::eof)
             {
                 std::cout << "broke" << std::endl;
@@ -74,9 +76,9 @@ public:
             }
             else
                 throw(std::runtime_error(ec.message()));
-            bytes = co_await socket.async_read_some(boost::asio::buffer(readBuffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
         }
-        std::cout << readBuffer.size() << std::endl;
+
+        std::cout << "bytes read " << bytes << std::endl;
         std::cout.write(readBuffer.data(), bytes);
 
         co_return;
@@ -84,5 +86,6 @@ public:
 
     Client(boost::asio::io_context &io, const std::string &url, const std::string &port) : socket(io), resolver(io), url(url), port(port)
     {
+        boost::asio::co_spawn(io, makeRequestt("/"), boost::asio::detached);
     }
 };
