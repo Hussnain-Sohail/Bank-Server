@@ -8,17 +8,21 @@
 class HTTP
 {
 public:
-    static std::string formatRequest(const std::string &requestType, const std::string &body)
+    static std::string formatRequest(const std::string &requestType, const std::string &statusCode, const std::string body)
     {
         std::ostringstream os;
         os << "POST / HTTP/1.1\r\n"
            << "Request: " << requestType
+           << "\r\n"
+           << "Status: " << statusCode
+           << "\r\n"
            << "Host: myserver" << "\r\n"
            << "\r\n"
            << body
            << "\r\n";
 
-        return {os.str()};
+        std::string result{os.str()};
+        return result;
     }
 
     static std::optional<std::string>
@@ -45,6 +49,13 @@ public:
         size_t pos = request.find(strToFind);
         if (pos == std::string::npos)
             return std::nullopt;
-        return request.substr(pos + strToFind.length());
+        else
+            pos += strToFind.length();
+
+        size_t end = request.find("\r\n", pos);
+        if (end == std::string::npos)
+            return std::nullopt;
+
+        return request.substr(pos, end - pos);
     }
 };
