@@ -1,6 +1,8 @@
 #include <iostream>
 #include <boost/asio.hpp>
 #include <memory>
+#include <vector>
+#include "database.hpp"
 #include "../utility/logger.hpp"
 #include "../utility/http.hpp"
 
@@ -12,6 +14,9 @@ private:
     boost::asio::io_context &io;
     tcp::acceptor acceptor{io, tcp::endpoint(tcp::v4(), 3500)};
     Logger logger;
+    DataBase db{"db"};
+
+    std::vector<std::string> validRequestTypes{"/create/account", "/account/login"};
 
     boost::asio::awaitable<void>
     acceptConnection()
@@ -19,12 +24,14 @@ private:
         boost::system::error_code ec;
         auto socket = std::make_shared<tcp::socket>(io);
         co_await acceptor.async_accept(*socket, boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-        if (ec)
+        if (ec && ec != boost::asio::error::eof)
         {
             std::cout << "Acceptor failed" << std::endl;
             logger.log("Acceptor failed" + ec.message());
             co_return;
         }
+        else if (ec && ec == boost::asio::error::eof)
+            std::cout << "socket disconnected" << std::endl;
         else
             std::cout << "accepted" << std::endl;
 
@@ -33,58 +40,56 @@ private:
         co_return;
     }
 
+    boost::asio::awaitable<void>
+    writeResponse(const std::string &requestType, const std::string &statusCode, const std::string &body, std::shared_ptr<tcp::socket> socket)
+    {
+        const std::string message = HTTP::formatRequest(requestType, statusCode, body);
+        boost::system::error_code ec;
+        co_await boost::asio::async_write(*socket, boost::asio::buffer(message), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        if (ec && ec != boost::asio::error::eof)
+            std::cout << ec.message() << std::endl;
+    }
+
     boost::asio::awaitable<std::string>
     readRequest(std::shared_ptr<tcp::socket> socket)
     {
         boost::system::error_code ec;
         std::array<char, 1024> buffer;
         unsigned int bytes{0};
-        while (true)
-        {
-            bytes = co_await socket->async_read_some(boost::asio::buffer(buffer), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-            if (ec == boost::asio::error::eof)
-                break;
-            else
-            {
-                logger.log(ec.message());
-                throw(std::runtime_error(ec.message()));
-            }
-        }
-        std::cout.write(buffer.data(), bytes);
+        bytes = co_await boost::asio::async_read(*socket, boost::asio::buffer(buffer), boost::asio::transfer_at_least(1), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
         co_return std::string{buffer.data()};
     }
 
-    boost::asio::awaitable<bool>
-    validRequest(std::string &request, std::shared_ptr<tcp::socket> socket)
+    bool validRequest(std::string &request)
     {
-        boost::system::error_code ec;
         auto requestType = HTTP::giveRequestType(request);
         if (!requestType.has_value())
+            return false;
+        std::cout << *requestType << std::endl;
+        for (const std::string &x : validRequestTypes)
         {
-            std::string message{"Malformed request"};
-            message = HTTP::formatRequest("text/plain", message);
-            co_await boost::asio::async_write(*socket, boost::asio::buffer(message), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-            if (ec && ec != boost::asio::error::eof)
-            {
-                logger.log(ec.message());
-                throw(std::runtime_error(ec.message()));
-            }
-            co_return false;
+            if (x == *requestType)
+                return true;
         }
 
-        co_return true;
+        return false;
     }
 
     boost::asio::awaitable<void>
     listener(std::shared_ptr<tcp::socket> socket)
     {
         boost::system::error_code ec;
+
         std::string request = co_await readRequest(socket);
-        bool isValidRequest = co_await validRequest(request, socket);
+        bool isValidRequest = validRequest(request);
+
         if (!isValidRequest)
-            std::cout << "invalid request" << std::endl;
+            co_await writeResponse("", "401", "Invalid request type requested", socket);
         else
-            std::cout << "valid request" << std::endl;
+        {
+            const auto requestType = HTTP::giveRequestType(request);
+            co_await writeResponse("", "200", "Valid request", socket);
+        }
     }
 
 public:

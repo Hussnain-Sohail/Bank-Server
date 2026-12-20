@@ -13,6 +13,21 @@ private:
 public:
     Account() = default;
 
+    Account(const Account &) = delete;
+    Account(Account &&) = default;
+
+    Account &operator=(const Account &) = delete;
+    Account &operator=(Account &&) = default;
+
+    void specialFuncForSQLITE3(const unsigned char *name, int age, const unsigned char *password, int balance, const unsigned char *id)
+    {
+        this->name = reinterpret_cast<const char *>(name);
+        this->age = age;
+        this->password = reinterpret_cast<const char *>(password);
+        this->balance = balance;
+        this->accountID = reinterpret_cast<const char *>(id);
+    }
+
     void getAccountInformation()
     {
         name = Utils::stringInput("Enter name");
@@ -20,7 +35,7 @@ public:
         password = Utils::stringInput("Enter Password");
     }
 
-    const std::string giveName() const noexcept
+    const std::string &giveName() const noexcept
     {
         return name;
     }
@@ -28,7 +43,7 @@ public:
     {
         return age;
     }
-    const std::string givePassword() const noexcept
+    const std::string &givePassword() const noexcept
     {
         return password;
     }
@@ -36,7 +51,7 @@ public:
     {
         return balance;
     }
-    const std::string giveAccountID() const noexcept
+    const std::string &giveAccountID() const noexcept
     {
         return accountID;
     }
