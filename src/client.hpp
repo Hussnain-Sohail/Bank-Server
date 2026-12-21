@@ -16,6 +16,7 @@ private:
     std::string url;
     std::string port;
     Account account;
+    std::string response;
 
     boost::asio::awaitable<bool>
     connectToServer()
@@ -39,12 +40,8 @@ private:
     }
 
     boost::asio::awaitable<bool>
-    makeRequest(const std::string &requestType)
+    makeRequest(const std::string &requestType, const std::string &request)
     {
-
-        const std::string packet{CSV::format(account)};
-        const std::string request{HTTP::formatRequest(requestType, "200", packet)};
-
         size_t bytessent = co_await boost::asio::async_write(socket, boost::asio::buffer(request), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
         if (ec)
         {
@@ -52,13 +49,15 @@ private:
             std::cout << ec.message() << std::endl;
             co_return false;
         }
-
-        std::array<char, 1024> readBuffer;
+        std::cout << "bytes sent " << bytessent << std::endl;
         unsigned int bytes{0};
-        bytes = co_await boost::asio::async_read(socket, boost::asio::buffer(readBuffer), boost::asio::transfer_at_least(1), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-        if (ec && ec != boost::asio::error::eof)
+        bytes = co_await boost::asio::async_read(socket, boost::asio::buffer(response), boost::asio::transfer_at_least(1), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        std::cout << "bytes read " << bytes << std::endl;
+        if (ec)
+        {
+            std::cout << ec.message() << std::endl;
             co_return false;
-        std::cout.write(readBuffer.data(), bytes);
+        }
 
         co_return true;
     }
@@ -68,6 +67,30 @@ private:
         std::cout << "Enter 1 to Create Account" << std::endl;
         std::cout << "Enter 2 to Log In" << std::endl;
         std::cout << "Enter 3 to exit" << std::endl;
+    }
+
+    boost::asio::awaitable<bool>
+    createAccount()
+    {
+        account.getAccountInformation();
+        const std::string packet{CSV::format(account)};
+        const std::string requestType{"/create/account"};
+        const std::string request{HTTP::formatRequest(requestType, "200", packet)};
+
+        bool requestSuccess = co_await makeRequest(requestType, request);
+        if (!requestSuccess)
+            co_return false;
+        else
+        {
+            std::cout << response << std::endl;
+            const auto status = HTTP::giveStatus(response);
+            if (!status.has_value())
+                co_return false;
+            else if (*status != "200")
+                co_return false;
+            else if (*status == "200")
+                co_return true;
+        }
     }
 
     boost::asio::awaitable<void>
@@ -90,21 +113,11 @@ private:
                 break;
             else if (input == 1)
             {
-                account.getAccountInformation();
-                bool requestSuccess = co_await makeRequest("/create/account");
-                if (!requestSuccess)
-                    std::cout << "Request unsuccessful could not create account" << std::endl;
+                bool created = co_await createAccount();
+                if (!created)
+                    std::cout << "account not created" << std::endl;
                 else
-                    std::cout << "Account created" << std::endl;
-            }
-            else if (input == 2)
-            {
-                account.getAccountInformation();
-                bool requestSuccess = co_await makeRequest("/account/login");
-                if (!requestSuccess)
-                    std::cout << "Request unsuccessful could not Log In" << std::endl;
-                else
-                    std::cout << "Logged In" << std::endl;
+                    std::cout << "account created" << std::endl;
             }
         }
     }

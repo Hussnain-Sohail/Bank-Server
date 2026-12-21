@@ -35,6 +35,38 @@ public:
         password = Utils::stringInput("Enter Password");
     }
 
+    void setName(const std::string &name)
+    {
+        if (name.empty())
+            throw(std::runtime_error("Name cannot be empty"));
+        else
+            this->name = name;
+    }
+
+    void setAge(int age)
+    {
+        if (age <= 0 || age > INT_MAX)
+            throw(std::runtime_error("Invalid age"));
+        else
+            this->age = age;
+    }
+
+    void setPassword(const std::string &password_)
+    {
+        if (password_.empty())
+            throw(std::runtime_error("Password cannot be empty"));
+        else
+            password = password_;
+    }
+
+    void setAccountID(const std::string &id)
+    {
+        if (id.empty())
+            throw(std::runtime_error("ID cannot be empty"));
+        else
+            this->accountID = id;
+    }
+
     const std::string &giveName() const noexcept
     {
         return name;

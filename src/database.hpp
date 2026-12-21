@@ -22,14 +22,23 @@ public:
             return false;
 
         sqlite3_stmt *zSql{nullptr};
-        int result = sqlite3_prepare(db, tableSchema, -1, &zSql, nullptr);
+        int result = sqlite3_prepare_v2(db, tableSchema, -1, &zSql, nullptr);
         if (result != SQLITE_OK)
+        {
+            std::cout << sqlite3_errmsg(db) << std::endl;
+            sqlite3_finalize(zSql);
             return false;
+        }
 
         result = sqlite3_step(zSql);
         if (result != SQLITE_DONE)
+        {
+            std::cout << sqlite3_errmsg(db) << std::endl;
+            sqlite3_finalize(zSql);
             return false;
+        }
 
+        sqlite3_finalize(zSql);
         return true;
     }
 
@@ -52,6 +61,7 @@ public:
             return false;
 
         sqlite3_finalize(zSql);
+
         return true;
     }
 
