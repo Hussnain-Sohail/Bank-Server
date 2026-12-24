@@ -16,7 +16,7 @@ private:
     std::string url;
     std::string port;
     Account account;
-    std::string response;
+    std::array<char, 1024> response;
 
     boost::asio::awaitable<bool>
     connectToServer()
@@ -49,10 +49,9 @@ private:
             std::cout << ec.message() << std::endl;
             co_return false;
         }
-        std::cout << "bytes sent " << bytessent << std::endl;
+
         unsigned int bytes{0};
         bytes = co_await boost::asio::async_read(socket, boost::asio::buffer(response), boost::asio::transfer_at_least(1), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-        std::cout << "bytes read " << bytes << std::endl;
         if (ec)
         {
             std::cout << ec.message() << std::endl;
@@ -82,8 +81,8 @@ private:
             co_return false;
         else
         {
-            std::cout << response << std::endl;
-            const auto status = HTTP::giveStatus(response);
+            std::cout << response.data() << std::endl;
+            const auto status = HTTP::giveStatus(response.data());
             if (!status.has_value())
                 co_return false;
             else if (*status != "200")
