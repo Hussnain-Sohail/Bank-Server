@@ -28,13 +28,6 @@ public:
         this->accountID = reinterpret_cast<const char *>(id);
     }
 
-    void getAccountInformation()
-    {
-        name = Utils::stringInput("Enter name");
-        age = Utils::integralInput("Enter age");
-        password = Utils::stringInput("Enter Password");
-    }
-
     void setName(const std::string &name)
     {
         if (name.empty())

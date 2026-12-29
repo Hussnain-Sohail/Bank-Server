@@ -26,8 +26,7 @@ private:
                         );
     )";
 
-    std::vector<std::string>
-        validRequestTypes{"/create/account", "/account/login"};
+    std::vector<std::string> validRequestTypes{"/create/account", "/account/login"};
 
     boost::asio::awaitable<void>
     acceptConnection()
@@ -53,7 +52,6 @@ private:
         const std::string message = HTTP::formatRequest(requestType, statusCode, body);
         boost::system::error_code ec;
         unsigned int bytes = co_await boost::asio::async_write(*socket, boost::asio::buffer(message), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-        std::cout << "bytes sent " << bytes << std::endl;
         if (ec)
             std::cout << ec.message() << std::endl;
     }
@@ -140,7 +138,24 @@ private:
     }
 
     boost::asio::awaitable<void>
-    listener(std::shared_ptr<tcp::socket> socket)
+    LogIn(const std::string &request, std::shared_ptr<tcp::socket> socket)
+    {
+        // at this moment request is valid no need to check listener confirms it
+
+        const auto body = HTTP::giveBody(request);
+        auto account = CSV::parseCVS(*body);
+
+        // there is a chance the body is there since thats confirmed in listener so why this check ?
+        // we have not confirmed if the body itself is correct or not thats why
+
+        if (!account.has_value())
+        {
+            co_await writeResponse("", "401", "Invalid request", socket);
+            co_return;
+        }
+    }
+
+    boost::asio::awaitable<void> listener(std::shared_ptr<tcp::socket> socket)
     {
         boost::system::error_code ec;
 

@@ -61,69 +61,48 @@ private:
         co_return true;
     }
 
-    void displayOpt()
+    boost::asio::awaitable<std::optional<std::string>>
+    createAccount(const std::string &name, const int age, const std::string &password)
     {
-        std::cout << "Enter 1 to Create Account" << std::endl;
-        std::cout << "Enter 2 to Log In" << std::endl;
-        std::cout << "Enter 3 to exit" << std::endl;
-    }
-
-    boost::asio::awaitable<bool>
-    createAccount()
-    {
-        account.getAccountInformation();
-        const std::string packet{CSV::format(account)};
+        const std::string packet{CSV::format({name, std::to_string(age), password})};
         const std::string requestType{"/create/account"};
         const std::string request{HTTP::formatRequest(requestType, "200", packet)};
 
         bool requestSuccess = co_await makeRequest(requestType, request);
         if (!requestSuccess)
-            co_return false;
+            co_return std::nullopt;
         else
         {
-            std::cout << response.data() << std::endl;
             const auto status = HTTP::giveStatus(response.data());
             if (!status.has_value())
-                co_return false;
-            else if (*status != "200")
-                co_return false;
-            else if (*status == "200")
-                co_return true;
+                co_return std::nullopt;
+            else
+                co_return *status;
         }
     }
 
-    boost::asio::awaitable<void>
-    clientInterface()
+    boost::asio::awaitable<std::optional<std::string>>
+    LogIn(const std::string &accountID, const std::string &password)
     {
-        bool connected = co_await connectToServer();
-        if (!connected)
-        {
-            std::cout << "could not connect to server" << std::endl;
-            co_return;
-        }
+        const std::string packet{CSV::format({accountID, password})};
+        const std::string requestType{"/login"};
+        const std::string request{HTTP::formatRequest(requestType, "200", packet)};
 
-        std::cout << "Welcome Please Select" << std::endl;
-        while (true)
+        bool requestSuccess = co_await makeRequest(requestType, request);
+        if (!requestSuccess)
+            co_return std::nullopt;
+        else
         {
-            displayOpt();
-
-            int input = Utils::integralInput("Enter");
-            if (input == 3)
-                break;
-            else if (input == 1)
-            {
-                bool created = co_await createAccount();
-                if (!created)
-                    std::cout << "account not created" << std::endl;
-                else
-                    std::cout << "account created" << std::endl;
-            }
+            const auto status = HTTP::giveStatus(response.data());
+            if (!status.has_value())
+                co_return std::nullopt;
+            else
+                co_return *status;
         }
     }
 
 public:
     Client(boost::asio::io_context &io, const std::string &url, const std::string &port) : socket(io), resolver(io), url(url), port(port)
     {
-        boost::asio::co_spawn(io, clientInterface(), boost::asio::detached);
     }
 };

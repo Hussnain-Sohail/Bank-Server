@@ -1,4 +1,5 @@
 #include <iostream>
+#include <utility>
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
 #pragma once
@@ -9,12 +10,12 @@ class SignUp
     int age;
 
 public:
-    void display(size_t width)
+    void display()
     {
         static ImGuiIO &io = ImGui::GetIO();
-        ImGui::SetWindowFontScale(3.0f);
 
         ImGui::Begin("signup");
+        ImGui::SetWindowFontScale(3.0f);
 
         ImGui::TextColored(ImVec4{0, 1, 0, 1}, "Create Account");
 
@@ -24,8 +25,11 @@ public:
 
         ImGui::InputText("Password", &password);
 
-        ImGui::Button("Send", ImVec2{200, 50});
-
         ImGui::End();
+    }
+
+    std::tuple<std::string, std::string, int> giveAccountInfo()
+    {
+        return {name, password, age};
     }
 };

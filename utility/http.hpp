@@ -26,6 +26,23 @@ public:
     }
 
     static std::optional<std::string>
+    giveStatus(const std::string &request)
+    {
+        if (request.empty())
+            return std::nullopt;
+
+        size_t pos = request.find("Status: ");
+        if (pos = std::string::npos)
+            return std::nullopt;
+
+        size_t end = request.find("\r\n", pos);
+        if (end = std::string::npos)
+            return std::nullopt;
+
+        return {request.substr(pos, end - pos)};
+    }
+
+    static std::optional<std::string>
     giveBody(const std::string &request)
     {
         if (request.empty())
@@ -56,6 +73,6 @@ public:
         if (end == std::string::npos)
             return std::nullopt;
 
-        return request.substr(pos, end - pos);
+        return {request.substr(pos, end - pos)};
     }
 };
